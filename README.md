@@ -1,48 +1,93 @@
-# Svelte + TS + Vite
+# LiveMatrix ChatBox client
 
-This template should help get you started developing with Svelte and TypeScript in Vite.
+A chatbox client written in Svelte, to be paired with LiveMatrix Server binary
 
-## Recommended IDE Setup
+<img width="780" height="638" alt="image" src="https://github.com/user-attachments/assets/3f5a6496-b1b6-4e6c-a9f6-dd0be708f32a" />
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
 
-## Need an official Svelte framework?
-
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
-
-## Technical considerations
-
-**Why use this over SvelteKit?**
-
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
-  `vite dev` and `vite build` wouldn't work in a SvelteKit environment, for example.
-
-This template contains as little as possible to get started with Vite + TypeScript + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
-
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
-
-**Why `global.d.ts` instead of `compilerOptions.types` inside `jsconfig.json` or `tsconfig.json`?**
-
-Setting `compilerOptions.types` shuts out all other types not explicitly listed in the configuration. Using triple-slash references keeps the default TypeScript setting of accepting type information from the entire workspace, while also adding `svelte` and `vite/client` type information.
-
-**Why include `.vscode/extensions.json`?**
-
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
-
-**Why enable `allowJs` in the TS template?**
-
-While `allowJs: false` would indeed prevent the use of `.js` files in the project, it does not prevent the use of JavaScript syntax in `.svelte` files. In addition, it would force `checkJs: false`, bringing the worst of both worlds: not being able to guarantee the entire codebase is TypeScript, and also having worse typechecking for the existing JavaScript. In addition, there are valid use cases in which a mixed codebase may be relevant.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/rixo/svelte-hmr#svelte-hmr).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```ts
-// store.ts
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+## Using in production
+Place the `.css` and `.js` files in the static files hosting directory of your application.
+Attach the `.css` and `.js` files as part of your application. It is a good idea to place the CSS in the head of the application and JS at the end of the body.
+```html
+<head>
+	<link rel="stylesheet" href="/livematrix/livematrix.css">
+</head>
+<body>
+	...
+	<script type="module" src="/livematrix/livematrix.js"></script>
+</body>
 ```
+In your application, create a `span` element with id=`livematrix`.
+```
+<span id="livematrix" style="display: contents"></span>
+```
+and we are done!
+
+### Install as svelte component
+Create a `LiveMatrix.svelte` component, as part of your Svelte application.
+_If you have placed the `.js` and `.css` files directly in the `static` directory._
+In this component add lines:
+```
+<svelte:head>
+	<script type="module" src="/livematrix.min.js"></script>
+	<link rel="stylesheet" href="/livematrix.css" />
+</svelte:head>
+
+<span id="livematrix" style="display: contents"></span>
+```
+then import this component to any part of your website and see the chatbox appear!
+
+## Configuration
+Take the sample config and modify it according to your server configuration.
+
+### Greetings
+The speech bubble being shown at the page load, can be disabled by clearing the `greetings.bubble` line from config.json
+
+### Proto(col)
+For prot(col) you really have two options, either `http`, or `https`, depending on your server configuration.
+The same goes for websocket proto(col). If the LiveMatrix Server instance is behind a reverse_proxy, you are going to want to use `wss`, or `ws` when both the JS application and LiveMatrix server, run on the same, local, development machine.
+
+### Host & Port
+If you are connecting to the LiveMatrix server **through a domain name**, leave the `port` empty, to avoid errors!
+
+### Permitting CORS
+> This configuration is going to help you, if you need to host the **LiveMatrix Server** under a different domain / IP, or access server from dev instance
+#### Caddy reverse proxy
+```Caddyfile
+(cors) { // Put this macro on top of your configuration file
+	@cors_preflight method OPTIONS
+	@cors header Origin {args.0}
+
+	handle @cors_preflight {
+		header Access-Control-Allow-Origin "{args.0}"
+		header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE"
+		header Access-Control-Allow-Headers "Content-Type, Authorization, X-CSRFToken"
+		header Access-Control-Allow-Credentials "true"
+		header Access-Control-Max-Age "3600"
+		respond "" 204
+	}
+
+	handle @cors {
+		header Access-Control-Allow-Origin "{args.0}"
+		header Access-Control-Expose-Headers "Link"
+		header defer
+	}
+}
+
+lm_server.domain.com {
+    import cors https://lm_client.example.com // Also works with http://localhost:5173, etc.
+    reverse_proxy localhost:3002 { // This points to the interface bound by your livematrix server application
+		header_down Set-Cookie (.*) "$1; SameSite=None; Secure"
+		header_down Access-Control-Allow-Credentials "true"
+	}
+}
+```
+
+## Development
+> Follow contents of [[CONTRIBUTING.md]] for details
+
+To make a standalone application, we can use the command attached to `package.json`
+```
+pnpm run standalone
+```
+which is going to make separate, minified .js and .css files, to be included as part of our website.
